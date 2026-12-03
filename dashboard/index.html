@@ -19,6 +19,7 @@
     <label for="mode">Sumber data</label>
     <select id="mode">
       <option value="sim">Simulasi</option>
+      <option value="mqtt">ESP32 / Wokwi (MQTT)</option>
       <option value="esp">ESP32 (HTTP JSON)</option>
     </select>
     <input id="espUrl" type="url" placeholder="http://192.168.x.x/data" hidden>
@@ -76,6 +77,7 @@
 </script>
 <script src="model.js"></script>
 <script src="app.js"></script>
+<script src="mqtt-bridge.js"></script>
 <script>
   (function () {
     const btnKamera = document.getElementById("tmStart");

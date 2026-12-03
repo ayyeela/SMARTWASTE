@@ -45,9 +45,11 @@ function log(msg){
   while ($("#log").children.length > 40) $("#log").lastChild.remove();
 }
 
+// Riwayat dicatat sekali per tick data (1 tick = 10 menit simulasi), BUKAN tiap refresh()
+function pushHist(b){ const h = state[b].hist; h.push(state[b].fill); if (h.length > 7) h.shift(); }
+
 function update(b){
   const s = state[b], h = s.hist;
-  h.push(s.fill); if (h.length > 7) h.shift();
   s.rate = h.length > 6 ? Math.max(0, s.fill - h[0]) : 0;           // %/jam (6 tick = 1 jam simulasi)
   s.jam = s.rate > .05 ? Math.min(99, (100 - s.fill) / s.rate) : 99;
   const prev = s.urgensi;
@@ -85,17 +87,18 @@ document.addEventListener("click", e => {
 let timer;
 function startSource(){
   clearInterval(timer);
-  const esp = $("#mode").value === "esp";
+  const mode = $("#mode").value, esp = mode === "esp";
   $("#espUrl").hidden = !esp;
+  if (mode === "mqtt") return;          // data dari mqtt-bridge.js
   timer = setInterval(async () => {
     if (!esp){
-      BINS.forEach(b => state[b].fill = Math.min(100, state[b].fill + Math.max(0, RATE[b] + (Math.random()-.5)*1.6)/6));
+      BINS.forEach(b => { state[b].fill = Math.min(100, state[b].fill + Math.max(0, RATE[b] + (Math.random()-.5)*1.6)/6); pushHist(b); });
       return refresh();
     }
     const url = $("#espUrl").value; if (!url) return;
     try{                                // ESP32 mengirim {"organik":12.3,"anorganik":20.1,"residu":25.0} (jarak cm)
       const d = await (await fetch(url)).json();
-      BINS.forEach(b => { if (typeof d[b] === "number") state[b].fill = Math.min(100, Math.max(0, (H - d[b]) / H * 100)); });
+      BINS.forEach(b => { if (typeof d[b] === "number" && d[b] >= 0) state[b].fill = Math.min(100, Math.max(0, (H - d[b]) / H * 100)); pushHist(b); });
       refresh();
     }catch(err){ log("Gagal membaca ESP32: " + err.message); }
   }, esp ? 3000 : 1500);
