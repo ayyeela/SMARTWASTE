@@ -1,45 +1,44 @@
 /* Tampilan mengikuti desain Figma (frame 1440 px). 1rem = 10 px desain; semua ukuran ikut mengecil sesuai lebar layar.
-   Gambar latar: dashboard/bg.jpg (Export > JPG dari Figma). Tanpa file itu dipakai gradasi hijau-biru. */
+Gambar latar: dashboard/bg.jpg (Export > JPG dari Figma). Tanpa file itu dipakai gradasi hijau-biru. */
 @font-face{
-  font-family:"Coolvetica";
-  src:local("Coolvetica"),url("fonts/Coolvetica%20Rg.otf") format("opentype");
-  font-weight:100 900;font-style:normal;font-display:swap;
+font-family:"Coolvetica";
+src:local("Coolvetica"),url("fonts/Coolvetica%20Rg.otf") format("opentype");
+font-weight:100 900;font-style:normal;font-display:swap;
 }
 @font-face{
-  font-family:"Coolvetica";
-  src:local("Coolvetica Italic"),url("fonts/Coolvetica%20Rg%20It.otf") format("opentype");
-  font-weight:100 900;font-style:italic;font-display:swap;
+font-family:"Coolvetica";
+src:local("Coolvetica Italic"),url("fonts/Coolvetica%20Rg%20It.otf") format("opentype");
+font-weight:100 900;font-style:italic;font-display:swap;
 }
 :root{
-  --font:"Coolvetica","Fredoka",system-ui,sans-serif;
-  --organik:#6fdc97; --anorganik:#62b4f5; --residu:#c3cdd6;
-  --aman:#2f9e62; --waspada:#d99a00; --angkut:#e0503d;
-  --panel:#345c6a; --edge:#b7c9b9;
+--font:"Coolvetica","Fredoka",system-ui,sans-serif;
+--organik:#6fdc97; --anorganik:#62b4f5; --residu:#c3cdd6;
+--aman:#2f9e62; --waspada:#d99a00; --angkut:#e0503d;
+--panel:#345c6a; --edge:#b7c9b9;
 }
-*{box-sizing:border-box}
+{box-sizing:border-box}
 html{font-size:min(calc(100vw / 144),10px)}
 body{margin:0;min-height:100vh;color:#fff;font:500 2.2rem/1.4 var(--font);font-synthesis:none;position:relative;overflow-x:hidden}
-/* latar foto, dibuat agak blur */
 body::before{content:"";position:fixed;inset:-2%;z-index:-1;transform:scale(1.03);filter:blur(3.5px);
-  background:url("bg.jpg") center/cover no-repeat,linear-gradient(160deg,#7fb069 0%,#3c7a6e 55%,#2b5666 100%)}
+background:url("bg.jpg") center/cover no-repeat,linear-gradient(160deg,#7fb069 0%,#3c7a6e 55%,#2b5666 100%)}
 .shell{width:133.3rem;margin:0 auto;padding:4.2rem 0 6rem}
 
 /* kaca (glass) */
 .glass,.bin,.tag,.source,.panel .tag,.bin button{ -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px) }
 .bin{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.42);border-radius:6.4rem;
-  box-shadow:inset 0 0 8px 1px rgba(255,255,255,.2),0 8px 24px rgba(0,0,0,.08)}
+box-shadow:inset 0 0 8px 1px rgba(255,255,255,.2),0 8px 24px rgba(0,0,0,.08)}
 .tag{display:inline-flex;align-items:center;margin:0;height:6.7rem;padding:0 1.5rem;border-radius:999px;
-  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.42);
-  box-shadow:inset 0 0 8px rgba(255,255,255,.22),0 5px 8px rgba(0,0,0,.28);
-  font-size:4.2rem;font-weight:600;line-height:1;text-transform:capitalize;text-shadow:0 1px 2px rgba(0,0,0,.2)}
+background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.42);
+box-shadow:inset 0 0 8px rgba(255,255,255,.22),0 5px 8px rgba(0,0,0,.28);
+font-size:4.2rem;font-weight:600;line-height:1;text-transform:capitalize;text-shadow:0 1px 2px rgba(0,0,0,.2)}
 
 header{display:flex;justify-content:space-between;align-items:center;gap:1.6rem;flex-wrap:wrap;margin-bottom:4.7rem}
 .brand{display:inline-flex;align-items:center;gap:1.4rem;height:8.9rem;margin:0;padding:0 4.2rem 0 3.4rem;
-  border:.8rem solid var(--edge);border-radius:999px;background:rgba(255,255,255,.02);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
-  font-size:4.9rem;font-weight:600;line-height:1}
+border:.8rem solid var(--edge);border-radius:999px;background:rgba(255,255,255,.02);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+font-size:4.9rem;font-weight:600;line-height:1}
 .brand svg{width:4.4rem;height:4.4rem;flex:none}
 .source{display:flex;gap:.9rem;align-items:center;flex-wrap:wrap;padding:.8rem 1.8rem;border-radius:999px;
-  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.42);box-shadow:inset 0 0 8px rgba(255,255,255,.2);font-size:1.8rem}
+background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.42);box-shadow:inset 0 0 8px rgba(255,255,255,.2);font-size:1.8rem}
 select,input,button{font:inherit;font-size:1.8rem;color:#fff;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:.6rem 1.8rem;box-shadow:0 3px 6px rgba(0,0,0,.2)}
 input::placeholder{color:rgba(255,255,255,.7)}
 option{color:#14202b}
@@ -68,7 +67,7 @@ main{display:grid;grid-template-columns:75.9fr 53.5fr;column-gap:3.2rem;row-gap:
 
 .panel{min-height:36.9rem;padding:3.5rem 4.5rem 4rem;background:var(--panel);border:.6rem solid var(--edge);border-radius:8.5rem}
 .panel .tag{height:7.4rem;padding:0 2.6rem;background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.3);
-  box-shadow:inset 0 .3rem .6rem -.1rem rgba(255,255,255,.32),0 5px 8px rgba(0,0,0,.28)}
+box-shadow:inset 0 .3rem .6rem -.1rem rgba(255,255,255,.32),0 5px 8px rgba(0,0,0,.28)}
 .cam{margin:2.6rem 0 1.8rem;background:rgba(0,0,0,.22);border-radius:3.2rem;min-height:22rem;display:grid;place-items:center;overflow:hidden;text-align:center;padding:1rem}
 .cam video,.cam canvas{max-width:100%;border-radius:2rem}
 .cam p{margin:0;font-size:1.9rem;opacity:.85}
@@ -83,10 +82,10 @@ main{display:grid;grid-template-columns:75.9fr 53.5fr;column-gap:3.2rem;row-gap:
 footer{margin-top:3rem;font-size:1.6rem;opacity:.9;text-shadow:0 1px 4px rgba(0,0,0,.4)}
 
 @media(max-width:900px){
-  html{font-size:clamp(7px,calc(100vw / 50),10px)}
-  .shell{width:calc(100% - 3rem);padding-top:2.4rem}
-  .bins{grid-template-columns:1fr}
-  main{grid-template-columns:1fr;row-gap:3rem}
-  .bins{gap:2rem}
+html{font-size:clamp(7px,calc(100vw / 50),10px)}
+.shell{width:calc(100% - 3rem);padding-top:2.4rem}
+.bins{grid-template-columns:1fr}
+main{grid-template-columns:1fr;row-gap:3rem}
+.bins{gap:2rem}
 }
 @media(prefers-reduced-motion:reduce){.fill{transition:none}}

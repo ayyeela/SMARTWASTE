@@ -1,6 +1,8 @@
 // URL model Teachable Machine (bisa ditimpa sementara lewat ?model=URL di alamat halaman)
 const MODEL_URL = "https://teachablemachine.withgoogle.com/models/2zIpLkkjb/";
 const H = 30;                       // tinggi tempat sampah (cm), sama dengan pipeline.py
+const MIN_CONFIDENCE = 0.85;        // Ambang batas minimal akurasi deteksi (85%)
+
 const BINS = ["organik", "anorganik", "residu"];
 const COLOR = {organik:"--organik", anorganik:"--anorganik", residu:"--residu"};
 const TO_BIN = {organik:"organik", anorganik:"anorganik", residu:"residu"};
@@ -9,7 +11,9 @@ const state = {};
 BINS.forEach((b,i)=> state[b] = {fill:[55,35,20][i], hist:[], urgensi:"Aman", jam:99, rate:0});
 
 const $ = s => document.querySelector(s);
-$("#acc").textContent = (TREE.accuracy*100).toFixed(1) + "%";
+if (typeof TREE !== "undefined") {
+  $("#acc").textContent = (TREE.accuracy*100).toFixed(1) + "%";
+}
 
 // --- model: telusuri Decision Tree hasil pelatihan ---
 function predict(x){
@@ -28,7 +32,7 @@ BINS.forEach(b => binsEl.insertAdjacentHTML("beforeend", `
       <div class="bag"><div class="tank" role="img" aria-label="Level ${b}"><div class="fill"></div></div></div>
       <div class="info">
         <div class="pct"><span class="v">0</span><small>%</small></div>
-        <div class="mid"><p class="meta"></p><span class="badge">Aman</span></div>
+        <div class="mid"><span class="badge">Aman</span></div>
         <button data-empty="${b}">kosongkan</button>
       </div>
     </div>
@@ -52,9 +56,9 @@ function update(b){
   const el = $("#bin-"+b);
   el.querySelector(".fill").style.height = s.fill + "%";
   el.querySelector(".v").textContent = s.fill.toFixed(0);
-  el.querySelector(".meta").textContent = s.jam < 99 ? `Penuh ±${s.jam.toFixed(0)} jam` : "Laju isi rendah";
   const bd = el.querySelector(".badge"); bd.textContent = s.urgensi; bd.className = "badge " + s.urgensi;
 }
+
 function refresh(){
   BINS.forEach(update);
   const need = BINS.filter(b => state[b].urgensi === "Angkut");
@@ -70,6 +74,7 @@ function register(kind, source){
   log(`${source}: <b>${kind}</b> → ${b}`);
   refresh();
 }
+
 document.querySelectorAll(".tests button").forEach(btn => btn.onclick = () => register(btn.dataset.k, "Uji manual"));
 document.addEventListener("click", e => {
   const b = e.target.dataset && e.target.dataset.empty;
@@ -100,32 +105,125 @@ $("#mode").onchange = startSource;
 // --- Teachable Machine (kamera) ---
 function loadScript(src){ return new Promise((ok,no)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>no(new Error("tidak bisa memuat " + src)); document.head.append(s); }); }
 async function loadLib(lokal, cdn){ try{ await loadScript(lokal); }catch(e){ await loadScript(cdn); } }   // utamakan file lokal di lib/, cadangan lewat CDN
+
+let tmModel = null;
+let tmCam = null;
+let tmRunning = false;
+let tmLoopId = null;
+
+function stopCamera(){
+  tmRunning = false;
+  if (tmLoopId) {
+    cancelAnimationFrame(tmLoopId);
+    tmLoopId = null;
+  }
+  if (tmCam) {
+    try { tmCam.stop(); } catch (e) {}
+    if (tmCam.webcam && tmCam.webcam.srcObject) {
+      tmCam.webcam.srcObject.getTracks().forEach(t => t.stop());
+      tmCam.webcam.srcObject = null;
+    }
+    tmCam = null;
+  }
+  const box = $(".cam");
+  box.innerHTML = `<p id="camHint">Klik Nyalakan kamera dan izinkan akses kamera. Tanpa kamera, pakai tombol uji di bawah.</p>`;
+  $("#live").textContent = "";
+  $("#tmStart").textContent = "Nyalakan kamera";
+}
+
 $("#tmStart").onclick = async () => {
+  if (tmRunning) {
+    stopCamera();
+    return;
+  }
+
   let url = (new URLSearchParams(location.search).get("model") || MODEL_URL).trim();
   if (!url.endsWith("/")) url += "/";
   try{
-    $("#camHint").textContent = "Memuat model...";
-    await loadLib("lib/tf.min.js", "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js");
-    await loadLib("lib/teachablemachine-image.min.js", "https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js");
-    const model = await tmImage.load(url + "model.json", url + "metadata.json");
-    const cam = new tmImage.Webcam(260, 200, true); await cam.setup(); await cam.play();
-    const box = $(".cam"); box.innerHTML = ""; box.append(cam.canvas);
+    tmRunning = true;
+    $("#tmStart").textContent = "Memuat...";
+    $("#tmStart").disabled = true;
+    const hint = $("#camHint");
+    if (hint) hint.textContent = "Memuat model...";
+
+    if (!tmModel) {
+      await loadLib("lib/tf.min.js", "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js");
+      await loadLib("lib/teachablemachine-image.min.js", "https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js");
+      tmModel = await tmImage.load(url + "model.json", url + "metadata.json");
+    }
+
+    if (!tmRunning) {
+      $("#tmStart").disabled = false;
+      return;
+    }
+
+    tmCam = new tmImage.Webcam(260, 200, true);
+    await tmCam.setup();
+    await tmCam.play();
+
+    if (!tmRunning) {
+      stopCamera();
+      $("#tmStart").disabled = false;
+      return;
+    }
+
+    const box = $(".cam");
+    box.innerHTML = "";
+    box.append(tmCam.canvas);
+    $("#tmStart").textContent = "Matikan kamera";
+    $("#tmStart").disabled = false;
+    
     let streak = {k:null, n:0}, armed = true, idle = 0;
+    
     (async function loop(){
-      cam.update();
-      const p = (await model.predict(cam.canvas)).sort((a,b)=>b.probability-a.probability)[0];
-      const k = p.className.toLowerCase().trim(), sampah = k in TO_BIN, yakin = p.probability > .9;
-      $("#live").textContent = sampah ? `Kamera: ${k} ${(p.probability*100).toFixed(0)}%` : "Kamera: tidak ada sampah";
-      if (sampah && yakin){
-        streak = (k === streak.k) ? {k, n:streak.n+1} : {k, n:1}; idle = 0;
-        if (streak.n >= 6 && armed){ register(k, "Kamera"); armed = false; }   // stabil ~6 frame, dihitung sekali
+      if (!tmRunning || !tmCam) return;
+      tmCam.update();
+      // Ambil prediksi dengan probabilitas tertinggi
+      const p = (await tmModel.predict(tmCam.canvas)).sort((a,b)=>b.probability-a.probability)[0];
+      if (!tmRunning) return;
+
+      const k = p.className.toLowerCase().trim();
+      const sampah = k in TO_BIN;
+      
+      // Filter akurasi: hanya valid jika > 85% (MIN_CONFIDENCE = 0.85)
+      const yakin = p.probability > MIN_CONFIDENCE; 
+      const persen = (p.probability * 100).toFixed(0);
+
+      // Update status teks live kamera
+      if (sampah) {
+        $("#live").textContent = yakin 
+          ? `Kamera: ${k} (${persen}%) - Valid` 
+          : `Kamera: ${k} (${persen}%) - Akurasi rendah (<85%)`;
       } else {
+        $("#live").textContent = "Kamera: tidak ada sampah";
+      }
+
+      // Masukkan sampah ke sistem hanya jika kelas valid DAN akurasi > 85%
+      if (sampah && yakin){
+        streak = (k === streak.k) ? {k, n:streak.n+1} : {k, n:1}; 
+        idle = 0;
+        // Stabil selama ~6 frame berturut-turut dengan akurasi >85%, dihitung sekali
+        if (streak.n >= 6 && armed){ 
+          register(k, `Kamera (${persen}%)`); 
+          armed = false; 
+        }
+      } else {
+        // Reset hitungan frame stabil jika objek hilang atau akurasi turun di bawah 85%
         streak = {k:null, n:0};
         if (++idle >= 15) armed = true;   // sampah sudah disingkirkan -> siap menghitung sampah berikutnya
       }
-      requestAnimationFrame(loop);
+      if (tmRunning) {
+        tmLoopId = requestAnimationFrame(loop);
+      }
     })();
-  }catch(err){ $("#camHint").textContent = "Gagal: " + ((err && err.message) || err) + ". Periksa URL model dan izin kamera (butuh HTTPS atau localhost)."; }
+  }catch(err){ 
+    tmRunning = false;
+    tmCam = null;
+    $("#tmStart").textContent = "Nyalakan kamera";
+    $("#tmStart").disabled = false;
+    const box = $(".cam");
+    box.innerHTML = `<p id="camHint">Gagal: ${((err && err.message) || err)}. Periksa URL model dan izin kamera (butuh HTTPS atau localhost).</p>`;
+  }
 };
 
 BINS.forEach(b => { const s = state[b]; s.hist = Array(7).fill(0).map((_, i) => s.fill - (6 - i) * RATE[b] / 6); });

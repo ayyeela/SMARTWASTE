@@ -33,13 +33,13 @@
   <section class="panel ident" aria-label="Identifikasi sampah">
     <h2 class="tag">Identifikasi Sampah</h2>
     <div class="cam">
-      <video id="cam" playsinline muted hidden></video>
+      <video id="cam" autoplay playsinline muted hidden></video>
       <canvas id="camBox" hidden></canvas>
       <p id="camHint">Klik Nyalakan kamera dan izinkan akses kamera. Tanpa kamera, pakai tombol uji di bawah.</p>
     </div>
     <p class="map" id="live" aria-live="polite"></p>
     <div class="row">
-      <button id="tmStart">Nyalakan kamera</button>
+      <button id="tmStart" type="button">Nyalakan kamera</button>
     </div>
     <p class="last" id="last">Belum ada sampah teridentifikasi.</p>
     <div class="tests" role="group" aria-label="Uji manual">
@@ -59,7 +59,173 @@
 <footer>Model urgensi: Decision Tree, akurasi uji <span id="acc"></span>. Data pelatihan berasal dari simulasi sensor.</footer>
 </div>
 
+<script>
+  // Catat semua MediaStream yang dibuka (termasuk oleh app.js / Teachable Machine)
+  window.__trackedStreams = new Set();
+  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    const origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia = async function (constraints) {
+      const stream = await origGetUserMedia(constraints);
+      window.__trackedStreams.add(stream);
+      if (typeof window.__onNewCameraStream === "function") {
+        window.__onNewCameraStream(stream);
+      }
+      return stream;
+    };
+  }
+</script>
 <script src="model.js"></script>
 <script src="app.js"></script>
+<script>
+  (function () {
+    const btnKamera = document.getElementById("tmStart");
+    const videoEl = document.getElementById("cam");
+    const canvasEl = document.getElementById("camBox");
+    const hintEl = document.getElementById("camHint");
+    const liveEl = document.getElementById("live");
+    const alertEl = document.getElementById("alert");
+
+    let kameraMenyala = false;
+    let observer = null;
+
+    function adaStreamAktif() {
+      if (videoEl.srcObject && videoEl.srcObject.active) return true;
+      for (const s of window.__trackedStreams) {
+        if (s && s.active && s.getTracks().some((t) => t.readyState === "live")) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Pasang stream ke elemen <video> secara aman tanpa menimpa ulang jika stream-nya sama
+    async function tampilkanStreamKeVideo(stream) {
+      if (!kameraMenyala || !stream || !stream.active) return;
+
+      if (videoEl.srcObject !== stream) {
+        videoEl.srcObject = stream;
+      }
+
+      // Tunggu metadata siap agar dimensi video tidak 0x0
+      if (videoEl.readyState < 1) {
+        await new Promise((resolve) => {
+          videoEl.onloadedmetadata = () => resolve();
+        });
+      }
+
+      videoEl.hidden = false;
+      videoEl.style.display = "block";
+      canvasEl.hidden = true;
+      canvasEl.style.display = "none";
+      hintEl.hidden = true;
+      if (alertEl) alertEl.hidden = true;
+
+      try {
+        await videoEl.play();
+      } catch (e) {
+        // Abaikan jika sudah dalam proses play
+      }
+    }
+
+    window.__onNewCameraStream = function (stream) {
+      tampilkanStreamKeVideo(stream);
+    };
+
+    function setTampilanMati() {
+      videoEl.hidden = true;
+      videoEl.style.display = "none";
+      canvasEl.hidden = true;
+      canvasEl.style.display = "";
+      hintEl.hidden = false;
+      if (liveEl) liveEl.textContent = "";
+    }
+
+    // Jaga agar loop animasi app.js tidak memunculkan/menyembunyikan elemen secara keliru
+    function mulaiJagaTampilan() {
+      if (observer) observer.disconnect();
+      observer = new MutationObserver(() => {
+        if (!kameraMenyala) {
+          if (!videoEl.hidden) videoEl.hidden = true;
+          if (videoEl.style.display !== "none") videoEl.style.display = "none";
+          if (!canvasEl.hidden) canvasEl.hidden = true;
+          if (hintEl.hidden) hintEl.hidden = false;
+          if (liveEl && liveEl.textContent !== "") liveEl.textContent = "";
+        } else {
+          // Saat kamera menyala, pastikan video tetap tampil dan canvas tetap tersembunyi
+          if (videoEl.hidden) videoEl.hidden = false;
+          if (videoEl.style.display !== "block") videoEl.style.display = "block";
+          if (!canvasEl.hidden) canvasEl.hidden = true;
+          if (canvasEl.style.display !== "none") canvasEl.style.display = "none";
+          if (!hintEl.hidden) hintEl.hidden = true;
+        }
+      });
+      observer.observe(videoEl, { attributes: true, attributeFilter: ["hidden", "style"] });
+      observer.observe(canvasEl, { attributes: true, attributeFilter: ["hidden", "style"] });
+      if (liveEl) observer.observe(liveEl, { childList: true, characterData: true, subtree: true });
+    }
+
+    // Fungsi fallback jika app.js tidak membuka stream baru saat dinyalakan ulang
+    async function nyalakanKameraFallback() {
+      try {
+        // getUserMedia otomatis memicu window.__onNewCameraStream(stream)
+        await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" },
+          audio: false
+        });
+      } catch (err) {
+        kameraMenyala = false;
+        btnKamera.textContent = "Nyalakan kamera";
+        setTampilanMati();
+        if (alertEl) {
+          alertEl.textContent = "Gagal mengakses kamera. Pastikan izin kamera diaktifkan.";
+          alertEl.hidden = false;
+        }
+      }
+    }
+
+    // Fungsi untuk benar-benar mematikan semua track kamera fisik
+    function matikanKamera() {
+      kameraMenyala = false;
+      btnKamera.textContent = "Nyalakan kamera";
+
+      if (videoEl.srcObject && typeof videoEl.srcObject.getTracks === "function") {
+        videoEl.srcObject.getTracks().forEach((track) => track.stop());
+      }
+      videoEl.pause();
+      videoEl.srcObject = null;
+
+      window.__trackedStreams.forEach((stream) => {
+        if (stream && typeof stream.getTracks === "function") {
+          stream.getTracks().forEach((track) => track.stop());
+        }
+      });
+      window.__trackedStreams.clear();
+
+      const ctx = canvasEl.getContext("2d");
+      if (ctx) ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
+
+      setTampilanMati();
+      mulaiJagaTampilan();
+    }
+
+    btnKamera.addEventListener("click", function (e) {
+      if (kameraMenyala) {
+        e.stopImmediatePropagation();
+        matikanKamera();
+      } else {
+        kameraMenyala = true;
+        btnKamera.textContent = "Matikan kamera";
+        mulaiJagaTampilan();
+
+        // Beri waktu app.js untuk mencoba menyalakan kamera; jika belum ada stream aktif, jalankan fallback
+        setTimeout(() => {
+          if (kameraMenyala && !adaStreamAktif()) {
+            nyalakanKameraFallback();
+          }
+        }, 350);
+      }
+    }, true);
+  })();
+</script>
 </body>
 </html>
