@@ -2,7 +2,7 @@
 // Dimuat SETELAH app.js.
 
 // ====== GANTI: harus SAMA dengan BASE di sketch.ino ======
-const BASE = "smartwaste/kel-11-LiterasiDigital";
+const BASE = "smartwaste/kel-11-LiterasiDigital-123-987-111";
 // =========================================================
 const BROKER = "wss://broker.hivemq.com:8884/mqtt";
 
