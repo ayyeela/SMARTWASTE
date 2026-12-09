@@ -3,229 +3,702 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SmartWaste Dashboard</title>
+<title>EcoSort : Smart Waste Management System</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230E172A'/%3E%3Cg transform='translate(0,-2)'%3E%3Cpath d='M36 33 L44 17 C47 12 53 12 57 16 L46 35 Z' fill='%23047857'/%3E%3Cpath d='M44 17 C49 11 58 12 63 19 L72 35 L79 31 L69 50 L50 47 L57 43 L49 29 C46 24 44 20 44 17 Z' fill='%2310B981'/%3E%3Cg transform='rotate(120 50 54)'%3E%3Cpath d='M36 33 L44 17 C47 12 53 12 57 16 L46 35 Z' fill='%230369A1'/%3E%3Cpath d='M44 17 C49 11 58 12 63 19 L72 35 L79 31 L69 50 L50 47 L57 43 L49 29 C46 24 44 20 44 17 Z' fill='%2306B6D4'/%3E%3C/g%3E%3Cg transform='rotate(240 50 54)'%3E%3Cpath d='M36 33 L44 17 C47 12 53 12 57 16 L46 35 Z' fill='%23047857'/%3E%3Cpath d='M44 17 C49 11 58 12 63 19 L72 35 L79 31 L69 50 L50 47 L57 43 L49 29 C46 24 44 20 44 17 Z' fill='%2314B8A6'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="shell">
-<header>
-  <h1 class="brand">
-    <svg viewBox="0 0 32 32" fill="#fff" aria-hidden="true"><path d="M4.6 9.2 21.6 4.6l1 3.6-17 4.6z"/><path fill-rule="evenodd" d="M8 14h16l-1.6 15H9.6zM12 17v9h1.6v-9zM15.2 17v9h1.6v-9zM18.4 17v9H20v-9z"/></svg>
-    SmartWaste
-  </h1>
-  <div class="source">
-    <label for="mode">Sumber data</label>
-    <select id="mode">
-      <option value="sim">Simulasi</option>
-      <option value="esp">ESP32 (HTTP JSON)</option>
-    </select>
-    <input id="espUrl" type="url" placeholder="http://192.168.x.x/data" hidden>
-  </div>
-</header>
-
-<div id="alert" role="alert" hidden></div>
-
-<main>
-  <section class="bins" aria-label="Kapasitas tempat sampah" id="bins"></section>
-
-  <section class="panel ident" aria-label="Identifikasi sampah">
-    <h2 class="tag">Identifikasi Sampah</h2>
-    <div class="cam">
-      <video id="cam" autoplay playsinline muted hidden></video>
-      <canvas id="camBox" hidden></canvas>
-      <p id="camHint">Klik Nyalakan kamera dan izinkan akses kamera. Tanpa kamera, pakai tombol uji di bawah.</p>
+<div class="viewport wokwi-hidden" id="appViewport">
+  <!-- Kiri: Full Interactive Three.js 3D EcoSort Smart Sorting Bin + Swiss Industrial Showcase UI -->
+  <section class="pane-3d" id="pane3d" data-render-mode="showcase" aria-label="EcoSort 3D Interaktif">
+    <div id="stage3d" aria-label="Kanvas 3D interaktif EcoSort">
+      <p class="stage3d-loading">Memuat EcoSort 3D…</p>
     </div>
-    <p class="map" id="live" aria-live="polite"></p>
-    <div class="row">
-      <button id="tmStart" type="button">Nyalakan kamera</button>
+
+    <!-- 4 CAD Corner Registration Ticks -->
+    <div class="cad-corners" aria-hidden="true">
+      <span class="cad-corner tl"></span>
+      <span class="cad-corner tr"></span>
+      <span class="cad-corner bl"></span>
+      <span class="cad-corner br"></span>
     </div>
-    <p class="last" id="last">Belum ada sampah teridentifikasi.</p>
-    <div class="tests" role="group" aria-label="Uji manual">
-      <button data-k="organik">Organik</button>
-      <button data-k="anorganik">Anorganik</button>
-      <button data-k="residu">Residu</button>
+
+    <!-- 3D-to-2D Projected Engineering Callout Layer -->
+    <div class="callout-layer" id="calloutLayer" aria-hidden="true">
+      <svg class="callout-svg" id="calloutSvg"></svg>
+      <div class="callout-pins" id="calloutPins"></div>
     </div>
-    <p class="map">Organik: sisa makanan dan daun. Anorganik: plastik, kertas, logam, kaca. Residu: sampah yang tidak bisa didaur ulang.</p>
+
+    <!-- Top 3-Zone Floating Bar -->
+    <header class="sw-topbar">
+      <div class="sw-brand" aria-label="EcoSort : Smart Waste Management System">
+        <svg class="ecosort-logo ecosort-logo-bar" viewBox="0 0 302 84" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="EcoSort">
+          <defs>
+            <linearGradient id="ecoG1a" x1="38" y1="14" x2="74" y2="52" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0EB37E"/>
+              <stop offset="100%" stop-color="#22C58B"/>
+            </linearGradient>
+            <linearGradient id="ecoG2a" x1="38" y1="14" x2="74" y2="52" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#06B6D4"/>
+              <stop offset="100%" stop-color="#0284C7"/>
+            </linearGradient>
+            <linearGradient id="ecoG3a" x1="38" y1="14" x2="74" y2="52" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#10B981"/>
+              <stop offset="100%" stop-color="#14B8A6"/>
+            </linearGradient>
+          </defs>
+          <text x="1" y="67" font-family="'Inter', system-ui, sans-serif" font-weight="800" font-size="66" letter-spacing="-2.4" fill="#0EB37E">Eco</text>
+          <text x="116" y="67" font-family="'Inter', system-ui, sans-serif" font-weight="800" font-size="66" fill="#0E172A">S</text>
+          <g transform="translate(161, 6) scale(0.75)">
+            <path d="M36 33 L44 17 C47 12 53 12 57 16 L46 35 Z" fill="#047857"/>
+            <path d="M44 17 C49 11 58 12 63 19 L72 35 L79 31 L69 50 L50 47 L57 43 L49 29 C46 24 44 20 44 17 Z" fill="url(#ecoG1a)"/>
+            <g transform="rotate(120 50 54)">
+              <path d="M36 33 L44 17 C47 12 53 12 57 16 L46 35 Z" fill="#0369A1"/>
+              <path d="M44 17 C49 11 58 12 63 19 L72 35 L79 31 L69 50 L50 47 L57 43 L49 29 C46 24 44 20 44 17 Z" fill="url(#ecoG2a)"/>
+            </g>
+            <g transform="rotate(240 50 54)">
+              <path d="M36 33 L44 17 C47 12 53 12 57 16 L46 35 Z" fill="#047857"/>
+              <path d="M44 17 C49 11 58 12 63 19 L72 35 L79 31 L69 50 L50 47 L57 43 L49 29 C46 24 44 20 44 17 Z" fill="url(#ecoG3a)"/>
+            </g>
+          </g>
+          <text x="234" y="67" font-family="'Inter', system-ui, sans-serif" font-weight="800" font-size="66" letter-spacing="-2" fill="#0E172A">rt</text>
+        </svg>
+        <span class="sw-brand-dash" aria-hidden="true">—</span>
+        <span class="sw-brand-name">SMART WASTE SYSTEM</span>
+      </div>
+
+      <nav class="sw-mode-switch" role="tablist" aria-label="Mode Visualisasi 3D">
+        <button type="button" class="sw-mode-btn is-active" data-render-mode="showcase" role="tab" aria-selected="true">
+          <span class="sw-mode-idx">01</span>Showcase
+        </button>
+        <button type="button" class="sw-mode-btn" data-render-mode="wireframe" role="tab" aria-selected="false">
+          <span class="sw-mode-idx">02</span>Wireframe
+        </button>
+        <button type="button" class="sw-mode-btn sw-mode-live" data-render-mode="campus" role="tab" aria-selected="false">
+          <span class="sw-live-dot" aria-hidden="true"></span>Kampus Live
+        </button>
+      </nav>
+
+      <div class="sw-utils">
+        <button type="button" class="sw-pill-btn" id="btnCamPopup" aria-expanded="false" aria-controls="camPopup" title="AI Vision Camera (pintasan K)">
+          <span class="util-cam-dot" id="utilCamDot" aria-hidden="true"></span>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.8" y="5.5" width="10.4" height="9" rx="2"/>
+            <path d="m13.2 8.4 4-2.1v7.4l-4-2.1"/>
+          </svg>
+          <span>AI Vision</span>
+        </button>
+
+        <button type="button" class="sw-status-pill" id="btnTelPopup" aria-expanded="false" aria-controls="telPopup" title="EcoSort Telemetry (pintasan T)">
+          <span class="sw-status-dot" aria-hidden="true"></span>
+          <span>Telemetri</span>
+          <span class="sw-status-sep" aria-hidden="true">·</span>
+          <span id="statusAccLabel">97.88%</span>
+        </button>
+
+        <button type="button" class="sw-pill-btn" id="btnWokwiToggle" aria-pressed="false" title="Tampilkan Fisik 3D EcoSort + Simulator Wokwi">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.5" y="4" width="15" height="12" rx="2"/>
+            <path d="M11.5 4v12"/>
+          </svg>
+          <span>Wokwi</span>
+        </button>
+
+        <button type="button" class="sw-icon-btn" id="btnAudio" aria-label="Toggle Audio" aria-pressed="true" title="Toggle Audio">
+          <svg class="ic-audio-on" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.5 5.2 6 8H3.5v4H6l3.5 2.8V5.2Z"/>
+            <path d="M13 7.5a3.6 3.6 0 0 1 0 5"/>
+            <path d="M15.3 5.5a6.4 6.4 0 0 1 0 9"/>
+          </svg>
+          <svg class="ic-audio-off" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9.5 5.2 6 8H3.5v4H6l3.5 2.8V5.2Z"/>
+            <path d="m13 8 4 4m0-4-4 4"/>
+          </svg>
+        </button>
+
+        <button type="button" class="sw-icon-btn" id="btnOpenCfg" aria-label="Pengaturan Wokwi &amp; MQTT" title="Pengaturan Wokwi &amp; MQTT">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="2.6"/>
+            <path d="M10 3.2v1.6m0 10.4v1.6M3.2 10h1.6m10.4 0h1.6M5.2 5.2l1.1 1.1m7.4 7.4 1.1 1.1m0-9.6-1.1 1.1m-7.4 7.4-1.1 1.1"/>
+          </svg>
+        </button>
+
+        <button type="button" class="sw-icon-btn" id="btnHelp" aria-label="Pintasan &amp; Bantuan" aria-expanded="false" aria-controls="helpPopover" title="Pintasan Keyboard &amp; Panduan">
+          <span class="sw-qmark">?</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dynamic State Toast Pill + Kampus Live Keyboard Shortcut Bar -->
+    <div class="sw-toast-stack" aria-live="polite">
+      <div class="sw-state-toast" id="stateToast">SHOWCASE · STUDIO PBR</div>
+      <div class="sw-shortcut-bar" id="shortcutBar" hidden>
+        <span class="sc-item"><kbd>Space</kbd>Scan Uji</span>
+        <span class="sc-item"><kbd>K</kbd>AI Camera</span>
+        <span class="sc-item"><kbd>T</kbd>Telemetri</span>
+        <span class="sc-item"><kbd>D</kbd>Bins</span>
+        <span class="sc-item"><kbd>E</kbd>Explode</span>
+        <span class="sc-item"><kbd>C</kbd>Camera</span>
+        <span class="sc-item"><kbd>R</kbd>Reset</span>
+      </div>
+    </div>
+
+    <!-- Popup 1: AI VISION CAMERA Floating Panel -->
+    <aside class="sw-float-popup sw-cam-popup" id="camPopup" hidden role="dialog" aria-label="Waste Segmentation &amp; AI Camera">
+      <div class="sw-pop-head">
+        <div class="pop-head-title">
+          <span class="cam-live-badge" id="camLiveBadge"><i class="cam-live-dot" aria-hidden="true"></i>STANDBY</span>
+          <span>WASTE SEGMENTATION &amp; AI CAMERA</span>
+        </div>
+        <button type="button" class="sw-esc-btn" id="btnCloseCamPopup">ESC</button>
+      </div>
+
+      <div class="cam-viewport-wrap">
+        <canvas id="aiCamCanvas" width="380" height="240" aria-label="Tampilan Kamera AI dan Grid Segmentasi Sampah"></canvas>
+      </div>
+
+      <div class="cam-probs" aria-label="Probabilitas 4 Kelas AI">
+        <div class="prob-head">
+          <span>PROBABILITAS MODEL (TM · 2zIpLkkjb)</span>
+          <span class="prob-thresh-lbl">MIN 85% · 5 FRAME</span>
+        </div>
+        <div class="prob-row" data-prob-class="organik">
+          <span class="prob-name">Organik</span>
+          <div class="prob-track">
+            <span class="prob-fill is-org" id="probBarOrg" style="width:0%"></span>
+            <span class="prob-tick" aria-hidden="true"></span>
+          </div>
+          <span class="prob-val" id="probValOrg">0%</span>
+        </div>
+        <div class="prob-row" data-prob-class="anorganik">
+          <span class="prob-name">Nonorganik</span>
+          <div class="prob-track">
+            <span class="prob-fill is-non" id="probBarNon" style="width:0%"></span>
+            <span class="prob-tick" aria-hidden="true"></span>
+          </div>
+          <span class="prob-val" id="probValNon">0%</span>
+        </div>
+        <div class="prob-row" data-prob-class="residu">
+          <span class="prob-name">Residu</span>
+          <div class="prob-track">
+            <span class="prob-fill is-res" id="probBarRes" style="width:0%"></span>
+            <span class="prob-tick" aria-hidden="true"></span>
+          </div>
+          <span class="prob-val" id="probValRes">0%</span>
+        </div>
+        <div class="prob-row" data-prob-class="bukan sampah">
+          <span class="prob-name">Bukan Sampah</span>
+          <div class="prob-track">
+            <span class="prob-fill is-bg" id="probBarBg" style="width:0%"></span>
+            <span class="prob-tick" aria-hidden="true"></span>
+          </div>
+          <span class="prob-val" id="probValBg">0%</span>
+        </div>
+      </div>
+
+      <div class="cam-status-strip" id="camStatusText">Standby · Klik Nyalakan Kamera AI atau Scan Uji 18 Item.</div>
+
+      <div class="cam-actions">
+        <button type="button" class="cam-btn-primary" id="btnCamPopupToggle" aria-pressed="false">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.8" y="5.5" width="10.4" height="9" rx="2"/>
+            <path d="m13.2 8.4 4-2.1v7.4l-4-2.1"/>
+          </svg>
+          <span id="camToggleLabel">Nyalakan Kamera AI</span>
+        </button>
+        <button type="button" class="cam-btn-secondary" id="btnCamPopupScan">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 7V5a1 1 0 0 1 1-1h2m6 0h2a1 1 0 0 1 1 1v2m0 6v2a1 1 0 0 1-1 1h-2m-6 0H5a1 1 0 0 1-1-1v-2"/>
+            <path d="M3.5 10h13"/>
+          </svg>
+          <span>Scan Uji 18 Item</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Popup 2: ECOSORT TELEMETRY Floating Panel (Overhauled & Uncrowded) -->
+    <aside class="sw-float-popup sw-tel-popup" id="telPopup" hidden role="dialog" aria-label="EcoSort Telemetry">
+      <!-- Clean 2-Column Header -->
+      <div class="tel-header">
+        <div class="tel-head-left">
+          <div class="tel-title-row">
+            <span class="tel-live-dot" id="telLiveDot" aria-hidden="true"></span>
+            <h2 class="tel-title">ECOSORT TELEMETRY</h2>
+          </div>
+          <p class="tel-sub">Decision Tree AI · Akurasi <strong id="telAccSub">97.88%</strong></p>
+        </div>
+        <div class="tel-head-right">
+          <button type="button" class="tel-mode-pill" id="telModeToggle" title="Klik untuk ganti Simulasi / Wokwi MQTT">
+            <span class="tel-mode-dot" aria-hidden="true"></span>
+            <span id="telModeLabel">SIMULASI</span>
+          </button>
+          <button type="button" class="sw-esc-btn" id="btnCloseTelPopup">ESC</button>
+        </div>
+      </div>
+
+      <!-- 4-KPI Live Summary Strip -->
+      <div class="tel-kpi-grid" aria-label="Ringkasan Telemetri">
+        <div class="tel-kpi">
+          <span class="kpi-lbl">TOTAL ITEM</span>
+          <strong class="kpi-val" id="kpiTotalItem">00</strong>
+        </div>
+        <div class="tel-kpi">
+          <span class="kpi-lbl">SERVO GATE</span>
+          <strong class="kpi-val is-cobalt" id="kpiServoGate">90°</strong>
+        </div>
+        <div class="tel-kpi">
+          <span class="kpi-lbl">STATUS AI</span>
+          <strong class="kpi-val is-aman" id="kpiStatusAi">AMAN</strong>
+        </div>
+        <div class="tel-kpi">
+          <span class="kpi-lbl">AKURASI DT</span>
+          <strong class="kpi-val" id="kpiAccDt">97.88%</strong>
+        </div>
+      </div>
+
+      <!-- Crisp 4-Step Horizontal Pipeline Bar -->
+      <div class="tel-pipeline" aria-label="Alur Pemrosesan AI">
+        <span class="pipe-step" id="pipeStep1"><b>01</b> Segmentasi</span>
+        <span class="pipe-chev" aria-hidden="true">›</span>
+        <span class="pipe-step" id="pipeStep2"><b>02</b> Klasifikasi</span>
+        <span class="pipe-chev" aria-hidden="true">›</span>
+        <span class="pipe-step" id="pipeStep3"><b>03</b> Servo Gate</span>
+        <span class="pipe-chev" aria-hidden="true">›</span>
+        <span class="pipe-step" id="pipeStep4"><b>04</b> Decision Tree</span>
+      </div>
+
+      <!-- 3 Structured Bin Telemetry Cards -->
+      <div class="tel-cat-list">
+        <article class="tel-cat-card is-org" id="telCardOrg">
+          <div class="tel-cat-top">
+            <div class="tel-cat-title">
+              <span class="tel-cat-dot is-org" aria-hidden="true"></span>
+              <strong>01 ORGANIK</strong>
+              <span class="tel-servo-chip">0°</span>
+            </div>
+            <div class="tel-cat-metrics">
+              <strong class="tel-pct" id="telPctOrg">55%</strong>
+              <span class="tel-urg-badge" id="telUrgOrg">Aman</span>
+            </div>
+          </div>
+          <div class="tel-bar"><span id="telBarOrg" style="width:55%"></span></div>
+          <div class="tel-sensor-grid">
+            <div class="sensor-cell"><span>HC-SR04</span><b id="telDistOrg">13.5 cm</b></div>
+            <div class="sensor-cell"><span>Laju</span><b id="telRateOrg">0.0 %/j</b></div>
+            <div class="sensor-cell"><span>Est. Penuh</span><b id="telEtaOrg">Stabil</b></div>
+          </div>
+          <p class="tel-def">Sisa makhluk hidup (manusia, hewan, tumbuhan) terurai alami.</p>
+          <div class="tel-cat-foot">
+            <span class="tel-last" id="telLastOrg">Terakhir: —</span>
+            <button type="button" class="tel-empty-btn" data-empty-bin="organik">Kosongkan</button>
+          </div>
+        </article>
+
+        <article class="tel-cat-card is-non" id="telCardNon">
+          <div class="tel-cat-top">
+            <div class="tel-cat-title">
+              <span class="tel-cat-dot is-non" aria-hidden="true"></span>
+              <strong>02 NONORGANIK</strong>
+              <span class="tel-servo-chip">90°</span>
+            </div>
+            <div class="tel-cat-metrics">
+              <strong class="tel-pct" id="telPctNon">35%</strong>
+              <span class="tel-urg-badge" id="telUrgNon">Aman</span>
+            </div>
+          </div>
+          <div class="tel-bar"><span id="telBarNon" style="width:35%"></span></div>
+          <div class="tel-sensor-grid">
+            <div class="sensor-cell"><span>HC-SR04</span><b id="telDistNon">19.5 cm</b></div>
+            <div class="sensor-cell"><span>Laju</span><b id="telRateNon">0.0 %/j</b></div>
+            <div class="sensor-cell"><span>Est. Penuh</span><b id="telEtaNon">Stabil</b></div>
+          </div>
+          <p class="tel-def">Material daur ulang bersih: botol plastik PET, kertas, kaleng.</p>
+          <div class="tel-cat-foot">
+            <span class="tel-last" id="telLastNon">Terakhir: —</span>
+            <button type="button" class="tel-empty-btn" data-empty-bin="anorganik">Kosongkan</button>
+          </div>
+        </article>
+
+        <article class="tel-cat-card is-res" id="telCardRes">
+          <div class="tel-cat-top">
+            <div class="tel-cat-title">
+              <span class="tel-cat-dot is-res" aria-hidden="true"></span>
+              <strong>03 RESIDU</strong>
+              <span class="tel-servo-chip">180°</span>
+            </div>
+            <div class="tel-cat-metrics">
+              <strong class="tel-pct" id="telPctRes">20%</strong>
+              <span class="tel-urg-badge" id="telUrgRes">Aman</span>
+            </div>
+          </div>
+          <div class="tel-bar"><span id="telBarRes" style="width:20%"></span></div>
+          <div class="tel-sensor-grid">
+            <div class="sensor-cell"><span>HC-SR04</span><b id="telDistRes">24.0 cm</b></div>
+            <div class="sensor-cell"><span>Laju</span><b id="telRateRes">0.0 %/j</b></div>
+            <div class="sensor-cell"><span>Est. Penuh</span><b id="telEtaRes">Stabil</b></div>
+          </div>
+          <p class="tel-def">Puntung rokok, permen karet, debu sapu, lakban/stiker, keramik, perabotan rusak.</p>
+          <div class="tel-cat-foot">
+            <span class="tel-last" id="telLastRes">Terakhir: —</span>
+            <button type="button" class="tel-empty-btn" data-empty-bin="residu">Kosongkan</button>
+          </div>
+        </article>
+      </div>
+
+      <!-- Structured MQTT Status Card + Scrollable Live Activity Log -->
+      <div class="tel-mqtt-card">
+        <div class="tel-mqtt-head">
+          <span>IOT MQTT &amp; LOG AKTIVITAS</span>
+          <button type="button" class="tel-cfg-btn" id="btnTelOpenCfg">Atur</button>
+        </div>
+        <div class="tel-mqtt-rows">
+          <div class="tel-kv-row">
+            <span class="tel-kv-k">Koneksi</span>
+            <span class="tel-kv-v" id="telMqttStatus">Mode Simulasi Lokal</span>
+          </div>
+          <div class="tel-kv-row">
+            <span class="tel-kv-k">Topic BASE</span>
+            <code class="tel-kv-code" id="telMqttBase">smartwaste/kel-11-LiterasiDigital-123</code>
+          </div>
+        </div>
+        <div class="tel-log-list" id="telLogList" aria-label="Riwayat Aktivitas Terbaru"></div>
+      </div>
+    </aside>
+
+    <!-- Help Popover -->
+    <aside class="sw-help-popover" id="helpPopover" hidden role="dialog" aria-label="Pintasan Keyboard dan Kontrol">
+      <div class="sw-pop-head">
+        <span>KONTROL &amp; PINTASAN</span>
+        <button type="button" class="sw-esc-btn" id="btnCloseHelp">ESC</button>
+      </div>
+      <div class="sw-help-grid">
+        <div class="sw-help-row"><kbd>Space</kbd><span>Scan Uji 18 Variasi Item</span></div>
+        <div class="sw-help-row"><kbd>K</kbd><span>Buka / Tutup AI Vision Camera</span></div>
+        <div class="sw-help-row"><kbd>T</kbd><span>Buka / Tutup EcoSort Telemetry</span></div>
+        <div class="sw-help-row"><kbd>D</kbd><span>Toggle Pull-Out Sorting Bins</span></div>
+        <div class="sw-help-row"><kbd>E</kbd><span>Toggle Exploded Assembly</span></div>
+        <div class="sw-help-row"><kbd>X</kbd><span>Toggle CAD Wireframe</span></div>
+        <div class="sw-help-row"><kbd>C</kbd><span>Ganti Sudut Kamera Preset</span></div>
+        <div class="sw-help-row"><kbd>R</kbd><span>Reset ke Hero Exterior</span></div>
+      </div>
+      <p class="sw-help-note">Klik lensa kamera 3D pada unit EcoSort untuk membuka AI Vision, atau arahkan kursor ke 3 pull-out bin untuk melihat definisi &amp; isi real-time.</p>
+    </aside>
+
+    <!-- Clean Editorial Left Hero Overlay (Showcase + Exterior assembled + Wokwi hidden only) -->
+    <section class="sw-hero-left sw-hero" id="heroLeft" aria-label="Ringkasan Sistem EcoSort">
+      <p class="hero-eyebrow"><span class="hero-rule" aria-hidden="true"></span></p>
+      <div class="hero-logo-lockup">
+        <svg class="ecosort-logo ecosort-logo-hero" viewBox="0 0 302 84" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="EcoSort">
+          <defs>
+            <linearGradient id="ecoG1b" x1="38" y1="14" x2="74" y2="52" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#0EB37E"/>
+              <stop offset="100%" stop-color="#22C58B"/>
+            </linearGradient>
+            <linearGradient id="ecoG2b" x1="38" y1="14" x2="74" y2="52" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#06B6D4"/>
+              <stop offset="100%" stop-color="#0284C7"/>
+            </linearGradient>
+            <linearGradient id="ecoG3b" x1="38" y1="14" x2="74" y2="52" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#10B981"/>
+              <stop offset="100%" stop-color="#14B8A6"/>
+            </linearGradient>
+          </defs>
+          <text x="1" y="67" font-family="'Inter', system-ui, sans-serif" font-weight="800" font-size="66" letter-spacing="-2.4" fill="#0EB37E">Eco</text>
+          <text x="116" y="67" font-family="'Inter', system-ui, sans-serif" font-weight="800" font-size="66" fill="#0E172A">S</text>
+          <g transform="translate(161, 6) scale(0.75)">
+            <path d="M36 33 L44 17 C47 12 53 12 57 16 L46 35 Z" fill="#047857"/>
+            <path d="M44 17 C49 11 58 12 63 19 L72 35 L79 31 L69 50 L50 47 L57 43 L49 29 C46 24 44 20 44 17 Z" fill="url(#ecoG1b)"/>
+            <g transform="rotate(120 50 54)">
+              <path d="M36 33 L44 17 C47 12 53 12 57 16 L46 35 Z" fill="#0369A1"/>
+              <path d="M44 17 C49 11 58 12 63 19 L72 35 L79 31 L69 50 L50 47 L57 43 L49 29 C46 24 44 20 44 17 Z" fill="url(#ecoG2b)"/>
+            </g>
+            <g transform="rotate(240 50 54)">
+              <path d="M36 33 L44 17 C47 12 53 12 57 16 L46 35 Z" fill="#047857"/>
+              <path d="M44 17 C49 11 58 12 63 19 L72 35 L79 31 L69 50 L50 47 L57 43 L49 29 C46 24 44 20 44 17 Z" fill="url(#ecoG3b)"/>
+            </g>
+          </g>
+          <text x="234" y="67" font-family="'Inter', system-ui, sans-serif" font-weight="800" font-size="66" letter-spacing="-2" fill="#0E172A">rt</text>
+        </svg>
+        <h1 class="sr-only">EcoSort : Smart Waste Management System</h1>
+      </div>
+      <p class="hero-lead">Smart Waste Management System</p>
+      <p class="hero-desc">Sistem pemilah sampah otomatis 1-inlet berbasis Computer Vision Teachable Machine, gerbang servo 3-sumbu (0°/90°/180°), dan prediksi urgensi Decision Tree real-time.</p>
+    </section>
+
+    <!-- Adaptive Right 4-Row Technical Spec Stack (Showcase + Exterior assembled + Wokwi hidden only) -->
+    <aside class="sw-spec-right sw-specs" id="specRight" aria-label="Spesifikasi Teknis EcoSort">
+      <div class="spec-row">
+        <span class="spec-k">01 / ARSITEKTUR</span>
+        <strong class="spec-v">1-Inlet · 3 Pull-Out</strong>
+      </div>
+      <div class="spec-row">
+        <span class="spec-k">02 / AKURASI TREE</span>
+        <div class="spec-v-inline">
+          <strong class="spec-v" id="specAccuracy">97.88%</strong>
+          <span class="spec-tag">DECISION TREE</span>
+        </div>
+      </div>
+      <div class="spec-row">
+        <span class="spec-k">03 / SERVO GATE</span>
+        <strong class="spec-v" id="specServo">0° / 90° / 180°</strong>
+      </div>
+      <div class="spec-row">
+        <span class="spec-k">04 / MODEL AI</span>
+        <strong class="spec-v">TM · 2zIpLkkjb</strong>
+      </div>
+    </aside>
+
+    <!-- Floating Engineering Systems Popover (anchored above bottom dock Systems button) -->
+    <aside class="sw-systems-popover" id="systemsPopover" hidden role="dialog" aria-label="Engineering Systems">
+      <div class="sw-pop-head">
+        <span>ENGINEERING SYSTEMS</span>
+        <button type="button" class="sw-esc-btn" id="btnCloseSystems">ESC</button>
+      </div>
+
+      <div class="sys-slider-card">
+        <div class="sys-slider-top">
+          <span>EXPLODED ASSEMBLY</span>
+          <strong id="explodePctLabel">0%</strong>
+        </div>
+        <input type="range" id="explodeSlider" class="sys-range" min="0" max="100" value="0" aria-label="Exploded Assembly">
+      </div>
+
+      <div class="sys-toggle-grid">
+        <button type="button" class="sys-card is-cobalt" id="tglDrawers" aria-pressed="false">
+          <span class="sys-card-label">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="14" height="12" rx="2"/>
+              <path d="M7.5 4v12m5-12v12M5 10h.5m4.5 0h.5m4.5 0h.5"/>
+            </svg>
+            <span>Pull-Out Bins</span>
+          </span>
+          <span class="ios-switch" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" class="sys-card is-orange" id="tglHatch" aria-pressed="false">
+          <span class="sys-card-label">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="13" height="11" rx="2"/>
+              <path d="M3.5 9h13m-8 3h3"/>
+            </svg>
+            <span>Intake Hatch</span>
+          </span>
+          <span class="ios-switch" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" class="sys-card is-cobalt" id="tglXray" aria-pressed="false">
+          <span class="sys-card-label">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 3 16.5 6.8v6.4L10 17l-6.5-3.8V6.8L10 3Z"/>
+              <path d="M10 3v14M3.5 6.8 10 10.5l6.5-3.7"/>
+            </svg>
+            <span>X-Ray Blueprint</span>
+          </span>
+          <span class="ios-switch" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" class="sys-card is-orange" id="tglRotate" aria-pressed="false">
+          <span class="sys-card-label">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16 10a6 6 0 1 1-1.7-4.2"/>
+              <path d="M16 4v2.6h-2.6"/>
+            </svg>
+            <span>Auto Orbit</span>
+          </span>
+          <span class="ios-switch" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div class="sys-reset-row">
+        <span class="sys-reset-label">KOSONGKAN</span>
+        <div class="sys-reset-btns">
+          <button type="button" class="sys-bin-btn" data-empty-bin="organik" id="sysEmptyOrg">ORG 55%</button>
+          <button type="button" class="sys-bin-btn" data-empty-bin="anorganik" id="sysEmptyNon">NON 35%</button>
+          <button type="button" class="sys-bin-btn" data-empty-bin="residu" id="sysEmptyRes">RES 20%</button>
+        </div>
+      </div>
+
+      <button type="button" class="sys-card sys-card-wide is-cobalt" id="tglCallouts" aria-pressed="false">
+        <span class="sys-card-label">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="10" cy="10" r="3"/>
+            <path d="M10 2.8v2.4m0 9.6v2.4M2.8 10h2.4m9.6 0h2.4"/>
+          </svg>
+          <span>3D Engineering Callouts</span>
+        </span>
+        <span class="ios-switch" aria-hidden="true"></span>
+      </button>
+    </aside>
+
+    <!-- Bottom 3-Zone Floating Chrome -->
+    <footer class="sw-bottombar">
+      <!-- Bottom-Left Orbit Hint -->
+      <div class="sw-orbit-hint" id="orbitHint" aria-hidden="true">
+        <span class="orbit-circle">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12.5 8a4.5 4.5 0 1 1-1.3-3.2"/>
+            <path d="M12.5 3.4v2h-2"/>
+          </svg>
+        </span>
+        <span>DRAG TO ORBIT</span>
+      </div>
+
+      <!-- Bottom-Center Context-Adaptive Dock -->
+      <div class="sw-dock-center">
+        <!-- Variant A: Showcase / Wireframe Subsystem Inspection Dock -->
+        <div class="sw-dock-pill" id="dockShowcase" role="toolbar" aria-label="Inspeksi Subsistem 3D">
+          <button type="button" class="dock-sub-btn is-active" data-subsystem="exterior"><span class="dock-dot" aria-hidden="true"></span>Exterior</button>
+          <button type="button" class="dock-sub-btn" data-subsystem="intake"><span class="dock-dot" aria-hidden="true"></span>AI Intake</button>
+          <button type="button" class="dock-sub-btn" data-subsystem="servo"><span class="dock-dot" aria-hidden="true"></span>Servo</button>
+          <button type="button" class="dock-sub-btn" data-subsystem="electronics"><span class="dock-dot" aria-hidden="true"></span>ESP32</button>
+          <button type="button" class="dock-sub-btn" data-subsystem="bins"><span class="dock-dot" aria-hidden="true"></span>Bins</button>
+          <button type="button" class="dock-sub-btn" data-subsystem="sensors"><span class="dock-dot" aria-hidden="true"></span>Sensors</button>
+          <button type="button" class="dock-sub-btn" data-subsystem="exploded"><span class="dock-dot" aria-hidden="true"></span>Exploded</button>
+          <span class="dock-divider" aria-hidden="true"></span>
+          <button type="button" class="dock-sys-btn" id="btnSystemsShowcase" aria-expanded="false" aria-controls="systemsPopover">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <path d="M4.5 3.5v11M9 3.5v11m4.5-11v11M3 7h3m1.5 4h3M12 6h3"/>
+            </svg>
+            <span>Systems</span>
+            <svg class="dock-chev" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m3.5 8.5 3.5-3.5 3.5 3.5"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Variant B: Kampus Live Telemetry Dock -->
+        <div class="sw-dock-pill sw-dock-live" id="dockLive" hidden role="toolbar" aria-label="Telemetri Live EcoSort">
+          <div class="live-counter" title="Total item tersortir sesi ini">
+            <strong id="liveTotalCount">00</strong>
+            <span>ITEM</span>
+          </div>
+
+          <div class="live-flags">
+            <div class="live-flags-top">
+              <strong id="liveServoDeg">90°</strong>
+              <span id="liveSourceFlag">SIMULASI</span>
+            </div>
+            <div class="live-flags-bot">
+              <span class="lf-tag" id="lfCam">CAM</span>
+              <span class="lf-tag" id="lfMqtt">MQTT</span>
+              <span class="lf-tag is-on" id="lfTree">TREE</span>
+            </div>
+          </div>
+
+          <div class="live-meters" aria-label="Kapasitas 3 Kompartemen (klik untuk kosongkan)">
+            <button type="button" class="live-meter" data-empty-bin="organik" id="meterOrg" title="Organik 55% — klik untuk kosongkan">
+              <span class="meter-track"><span class="meter-fill" id="meterFillOrg" style="height:55%"></span></span>
+              <span class="meter-lbl"><i class="meter-dot" id="meterDotOrg"></i>ORG</span>
+            </button>
+            <button type="button" class="live-meter" data-empty-bin="anorganik" id="meterNon" title="Nonorganik 35% — klik untuk kosongkan">
+              <span class="meter-track"><span class="meter-fill" id="meterFillNon" style="height:35%"></span></span>
+              <span class="meter-lbl"><i class="meter-dot" id="meterDotNon"></i>NON</span>
+            </button>
+            <button type="button" class="live-meter" data-empty-bin="residu" id="meterRes" title="Residu 20% — klik untuk kosongkan">
+              <span class="meter-track"><span class="meter-fill" id="meterFillRes" style="height:20%"></span></span>
+              <span class="meter-lbl"><i class="meter-dot" id="meterDotRes"></i>RES</span>
+            </button>
+          </div>
+
+          <span class="dock-divider" aria-hidden="true"></span>
+
+          <div class="live-actions">
+            <button type="button" class="live-act-btn" id="btnLiveCam" aria-pressed="false">
+              <span>Kamera AI</span><span class="act-dot" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="live-act-btn is-cobalt-act" id="btnLiveScan">
+              <span>Scan Uji</span><span class="act-dot" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="live-act-btn" id="btnLiveSource" aria-pressed="false">
+              <span id="liveSourceBtnLabel">Sumber</span><span class="act-dot" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="live-act-btn" id="btnLiveEmptyAll" title="Kosongkan semua kompartemen ke 3%">
+              <span>Kosongkan</span>
+            </button>
+            <button type="button" class="dock-sys-btn" id="btnSystemsLive" aria-expanded="false" aria-controls="systemsPopover">
+              <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <path d="M4.5 3.5v11M9 3.5v11m4.5-11v11M3 7h3m1.5 4h3M12 6h3"/>
+              </svg>
+              <span>Systems</span>
+              <svg class="dock-chev" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m3.5 8.5 3.5-3.5 3.5 3.5"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom-Right Camera Preset Pill + Upward Menu -->
+      <div class="sw-cam-wrap" id="camPillWrap">
+        <div class="sw-cam-menu" id="camPresetMenu" hidden role="menu" aria-label="Pilih Preset Kamera">
+          <button type="button" class="cam-opt is-active" data-cam="hero" role="menuitem">Hero 3/4</button>
+          <button type="button" class="cam-opt" data-cam="physical" role="menuitem">Fisik 3D</button>
+          <button type="button" class="cam-opt" data-cam="front" role="menuitem">Depan</button>
+          <button type="button" class="cam-opt" data-cam="iso" role="menuitem">Isometrik</button>
+          <button type="button" class="cam-opt" data-cam="servo" role="menuitem">Servo Macro</button>
+          <button type="button" class="cam-opt" data-cam="top" role="menuitem">Top-Down</button>
+        </div>
+        <button type="button" class="sw-cam-pill" id="btnCamPreset" aria-expanded="false" aria-controls="camPresetMenu" title="Preset Kamera (pintasan C)">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2.8" y="5.5" width="10.4" height="9" rx="2"/>
+            <path d="m13.2 8.4 4-2.1v7.4l-4-2.1"/>
+          </svg>
+          <span id="camPresetLabel">Hero 3/4</span>
+          <kbd>C</kbd>
+          <svg class="dock-chev" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m3.5 8.5 3.5-3.5 3.5 3.5"/>
+          </svg>
+        </button>
+      </div>
+    </footer>
+
+    <div id="tooltip3d" class="tooltip3d" hidden role="status"></div>
   </section>
 
-  <section class="panel riwayat" aria-label="Riwayat">
-    <h2 class="tag">Riwayat</h2>
-    <ol id="log"></ol>
+  <!-- Kanan: Full-Height Simulator Wokwi -->
+  <section class="pane-wokwi" id="wokwiPane" aria-label="Simulator Wokwi">
+    <iframe
+      id="wokwiFrame"
+      src="about:blank"
+      title="Simulator ESP32 EcoSort Wokwi"
+      allowfullscreen
+      allow="clipboard-read; clipboard-write">
+    </iframe>
   </section>
-</main>
-
-<footer>Model urgensi: Decision Tree, akurasi uji <span id="acc"></span>. Data pelatihan berasal dari simulasi sensor.</footer>
 </div>
 
-<script>
-  // Catat semua MediaStream yang dibuka (termasuk oleh app.js / Teachable Machine)
-  window.__trackedStreams = new Set();
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    const origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-    navigator.mediaDevices.getUserMedia = async function (constraints) {
-      const stream = await origGetUserMedia(constraints);
-      window.__trackedStreams.add(stream);
-      if (typeof window.__onNewCameraStream === "function") {
-        window.__onNewCameraStream(stream);
-      }
-      return stream;
-    };
-  }
-</script>
+<!-- Dialog Konfigurasi (Pengaturan Wokwi, Topic MQTT, & Model Teachable Machine) -->
+<dialog id="cfgModal" class="cfg-modal" aria-label="Pengaturan Wokwi &amp; MQTT">
+  <form method="dialog" class="cfg-card" id="cfgForm">
+    <h3>Pengaturan Wokwi &amp; MQTT</h3>
+    <label class="cfg-field">
+      <span>URL Proyek Wokwi</span>
+      <input id="wokwiUrl" type="url" placeholder="https://wokwi.com/projects/...">
+    </label>
+    <label class="cfg-field">
+      <span>Topic MQTT (BASE)</span>
+      <input id="mqttBaseInput" type="text" placeholder="smartwaste/kel-11-LiterasiDigital-123">
+    </label>
+    <label class="cfg-field">
+      <span>URL Model Teachable Machine (opsional)</span>
+      <input id="tmUrlInput" type="url" placeholder="https://teachablemachine.withgoogle.com/models/...">
+    </label>
+    <div class="cfg-actions">
+      <button type="button" id="cfgReloadWokwi">Muat Ulang Wokwi</button>
+      <a id="cfgOpenWokwi" class="cfg-link" href="https://wokwi.com/projects/482368336638451713" target="_blank" rel="noopener noreferrer">Buka Wokwi ↗</a>
+      <button type="submit" id="cfgSave" class="cfg-primary">Simpan &amp; Terapkan</button>
+      <button type="button" id="cfgClose">Tutup</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="model.js"></script>
+<script src="audio-engine.js"></script>
+<script src="scene3d.js"></script>
 <script src="app.js"></script>
-<script>
-  (function () {
-    const btnKamera = document.getElementById("tmStart");
-    const videoEl = document.getElementById("cam");
-    const canvasEl = document.getElementById("camBox");
-    const hintEl = document.getElementById("camHint");
-    const liveEl = document.getElementById("live");
-    const alertEl = document.getElementById("alert");
-
-    let kameraMenyala = false;
-    let observer = null;
-
-    function adaStreamAktif() {
-      if (videoEl.srcObject && videoEl.srcObject.active) return true;
-      for (const s of window.__trackedStreams) {
-        if (s && s.active && s.getTracks().some((t) => t.readyState === "live")) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    // Pasang stream ke elemen <video> secara aman tanpa menimpa ulang jika stream-nya sama
-    async function tampilkanStreamKeVideo(stream) {
-      if (!kameraMenyala || !stream || !stream.active) return;
-
-      if (videoEl.srcObject !== stream) {
-        videoEl.srcObject = stream;
-      }
-
-      // Tunggu metadata siap agar dimensi video tidak 0x0
-      if (videoEl.readyState < 1) {
-        await new Promise((resolve) => {
-          videoEl.onloadedmetadata = () => resolve();
-        });
-      }
-
-      videoEl.hidden = false;
-      videoEl.style.display = "block";
-      canvasEl.hidden = true;
-      canvasEl.style.display = "none";
-      hintEl.hidden = true;
-      if (alertEl) alertEl.hidden = true;
-
-      try {
-        await videoEl.play();
-      } catch (e) {
-        // Abaikan jika sudah dalam proses play
-      }
-    }
-
-    window.__onNewCameraStream = function (stream) {
-      tampilkanStreamKeVideo(stream);
-    };
-
-    function setTampilanMati() {
-      videoEl.hidden = true;
-      videoEl.style.display = "none";
-      canvasEl.hidden = true;
-      canvasEl.style.display = "";
-      hintEl.hidden = false;
-      if (liveEl) liveEl.textContent = "";
-    }
-
-    // Jaga agar loop animasi app.js tidak memunculkan/menyembunyikan elemen secara keliru
-    function mulaiJagaTampilan() {
-      if (observer) observer.disconnect();
-      observer = new MutationObserver(() => {
-        if (!kameraMenyala) {
-          if (!videoEl.hidden) videoEl.hidden = true;
-          if (videoEl.style.display !== "none") videoEl.style.display = "none";
-          if (!canvasEl.hidden) canvasEl.hidden = true;
-          if (hintEl.hidden) hintEl.hidden = false;
-          if (liveEl && liveEl.textContent !== "") liveEl.textContent = "";
-        } else {
-          // Saat kamera menyala, pastikan video tetap tampil dan canvas tetap tersembunyi
-          if (videoEl.hidden) videoEl.hidden = false;
-          if (videoEl.style.display !== "block") videoEl.style.display = "block";
-          if (!canvasEl.hidden) canvasEl.hidden = true;
-          if (canvasEl.style.display !== "none") canvasEl.style.display = "none";
-          if (!hintEl.hidden) hintEl.hidden = true;
-        }
-      });
-      observer.observe(videoEl, { attributes: true, attributeFilter: ["hidden", "style"] });
-      observer.observe(canvasEl, { attributes: true, attributeFilter: ["hidden", "style"] });
-      if (liveEl) observer.observe(liveEl, { childList: true, characterData: true, subtree: true });
-    }
-
-    // Fungsi fallback jika app.js tidak membuka stream baru saat dinyalakan ulang
-    async function nyalakanKameraFallback() {
-      try {
-        // getUserMedia otomatis memicu window.__onNewCameraStream(stream)
-        await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment" },
-          audio: false
-        });
-      } catch (err) {
-        kameraMenyala = false;
-        btnKamera.textContent = "Nyalakan kamera";
-        setTampilanMati();
-        if (alertEl) {
-          alertEl.textContent = "Gagal mengakses kamera. Pastikan izin kamera diaktifkan.";
-          alertEl.hidden = false;
-        }
-      }
-    }
-
-    // Fungsi untuk benar-benar mematikan semua track kamera fisik
-    function matikanKamera() {
-      kameraMenyala = false;
-      btnKamera.textContent = "Nyalakan kamera";
-
-      if (videoEl.srcObject && typeof videoEl.srcObject.getTracks === "function") {
-        videoEl.srcObject.getTracks().forEach((track) => track.stop());
-      }
-      videoEl.pause();
-      videoEl.srcObject = null;
-
-      window.__trackedStreams.forEach((stream) => {
-        if (stream && typeof stream.getTracks === "function") {
-          stream.getTracks().forEach((track) => track.stop());
-        }
-      });
-      window.__trackedStreams.clear();
-
-      const ctx = canvasEl.getContext("2d");
-      if (ctx) ctx.clearRect(0, 0, canvasEl.width, canvasEl.height);
-
-      setTampilanMati();
-      mulaiJagaTampilan();
-    }
-
-    btnKamera.addEventListener("click", function (e) {
-      if (kameraMenyala) {
-        e.stopImmediatePropagation();
-        matikanKamera();
-      } else {
-        kameraMenyala = true;
-        btnKamera.textContent = "Matikan kamera";
-        mulaiJagaTampilan();
-
-        // Beri waktu app.js untuk mencoba menyalakan kamera; jika belum ada stream aktif, jalankan fallback
-        setTimeout(() => {
-          if (kameraMenyala && !adaStreamAktif()) {
-            nyalakanKameraFallback();
-          }
-        }, 350);
-      }
-    }, true);
-  })();
-</script>
+<script src="mqtt-bridge.js"></script>
 </body>
 </html>
